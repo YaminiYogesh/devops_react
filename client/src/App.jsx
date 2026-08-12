@@ -6,7 +6,7 @@ function App() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/users")
+    fetch("/api/users")
       .then((response) => response.json())
       .then((data) => {
         setUsers(data);
@@ -25,7 +25,7 @@ function App() {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/upload",
+        "/api/upload",
         {
           method: "POST",
           body: formData
