@@ -10,8 +10,25 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build React application
+        working-directory: client
+        run: |
+          npm install
+          npm run build
+
+      - name: Install Node.js server dependencies
+        working-directory: server
+        run: |
+          npm install
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -21,17 +38,21 @@ jobs:
           aws-region: ap-south-1
 
       - name: Login to Amazon ECR
-        id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build and push Docker image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: nodejs
-          IMAGE_TAG: ${{ github.sha }}
+      - name: Build Docker image
         run: |
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker build -t nodejs .
+
+      - name: Tag Docker image
+        run: |
+          docker tag nodejs:latest \
+            182254552034.dkr.ecr.ap-south-1.amazonaws.com/nodejs:latest
+
+      - name: Push Docker image to ECR
+        run: |
+          docker push \
+            182254552034.dkr.ecr.ap-south-1.amazonaws.com/nodejs:latest
 
       - name: Update kubeconfig
         run: |
@@ -40,14 +61,10 @@ jobs:
             --name nodejs-eks-cluster
 
       - name: Deploy to EKS
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: nodejs
-          IMAGE_TAG: ${{ github.sha }}
         run: |
           kubectl set image deployment/nodejs-app \
-            nodejs-app=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+            nodejs-app=182254552034.dkr.ecr.ap-south-1.amazonaws.com/nodejs:latest
 
-      - name: Wait for deployment
+      - name: Verify deployment
         run: |
           kubectl rollout status deployment/nodejs-app
